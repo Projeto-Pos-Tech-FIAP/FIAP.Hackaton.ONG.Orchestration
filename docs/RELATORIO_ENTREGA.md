@@ -8,11 +8,9 @@
 
 | Participante | RM | Usuário no Discord |
 |---|---|---|
-| _preencher_ | _preencher_ | _preencher_ |
-| _preencher_ | _preencher_ | _preencher_ |
-| _preencher_ | _preencher_ | _preencher_ |
-| _preencher_ | _preencher_ | _preencher_ |
-| _preencher_ | _preencher_ | _preencher_ |
+| Matheus Carvalho Miranda Holanda | RM371427 | matheusc |
+| Bruno Mateus da Rocha | RM370950 | brunomate |
+| Lucas Bastos Delcico | RM370942 | lucasbastosdelcico |
 
 ## Links
 
