@@ -1,12 +1,15 @@
 import argparse
 import concurrent.futures
 import json
+import os
 import random
+import sys
 import threading
 import time
 import urllib.error
 import urllib.request
 import uuid
+from datetime import datetime, timedelta, timezone
 
 
 def chamar(base, metodo, caminho, corpo=None, token=None):
@@ -47,6 +50,37 @@ def criar_doador(base, indice):
     return login["accessToken"] if status == 200 else None
 
 
+def carregar_env():
+    caminho = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
+    valores = {}
+    if os.path.exists(caminho):
+        with open(caminho, encoding="utf-8") as arquivo:
+            for linha in arquivo:
+                linha = linha.strip()
+                if linha and not linha.startswith("#") and "=" in linha:
+                    chave, valor = linha.split("=", 1)
+                    valores[chave.strip()] = valor.strip()
+    return valores
+
+
+def criar_campanha_de_demonstracao(base, email, senha):
+    if not senha:
+        return None
+    status, login = chamar(base, "POST", "/api/auth/login", {"email": email, "senha": senha})
+    if status != 200:
+        return None
+    agora = datetime.now(timezone.utc)
+    status, campanha = chamar(base, "POST", "/api/campanhas", {
+        "titulo": f"Campanha de demonstração {agora:%d/%m %H:%M}",
+        "descricao": "Campanha criada automaticamente pelo gerador de carga para alimentar os dashboards.",
+        "dataInicio": (agora - timedelta(minutes=5)).isoformat(),
+        "dataFim": (agora + timedelta(days=30)).isoformat(),
+        "metaFinanceira": 100000,
+        "status": "Ativa",
+    }, login["accessToken"])
+    return campanha if status == 201 else None
+
+
 def main():
     parser = argparse.ArgumentParser(description="Gera tráfego realista para os dashboards do Grafana (doações, leituras públicas e dashboards).")
     parser.add_argument("--base-url", default="http://localhost:8000")
@@ -54,12 +88,19 @@ def main():
     parser.add_argument("--doacoes", type=int, default=200)
     parser.add_argument("--concorrencia", type=int, default=8)
     parser.add_argument("--intervalo", type=float, default=0.2, help="Pausa (s) entre requisições de cada thread")
+    parser.add_argument("--gestor-email", default=os.environ.get("GESTOR_EMAIL", "gestor@esperancasolidaria.org"))
+    parser.add_argument("--gestor-senha", default=os.environ.get("KEYCLOAK_GESTOR_PASSWORD", carregar_env().get("KEYCLOAK_GESTOR_PASSWORD", "")))
     args = parser.parse_args()
     base = args.base_url.rstrip("/")
 
     status, campanhas = chamar(base, "GET", "/api/transparencia/campanhas")
+    if status == 200 and not campanhas:
+        criada = criar_campanha_de_demonstracao(base, args.gestor_email, args.gestor_senha)
+        if criada:
+            print(f"Nenhuma campanha ativa: criada a campanha de demonstração \"{criada['titulo']}\".")
+            status, campanhas = chamar(base, "GET", "/api/transparencia/campanhas")
     if status != 200 or not campanhas:
-        print("Nenhuma campanha ativa. Crie ao menos uma campanha antes de gerar carga.")
+        print("Nenhuma campanha ativa e não foi possível criar uma (verifique as credenciais do gestor).")
         return
 
     print(f"{len(campanhas)} campanha(s) ativa(s). Cadastrando {args.doadores} doadores de carga...")
@@ -91,6 +132,8 @@ def main():
 
     print(f"Doações aceitas: {contagem['aceitas']} · recusadas: {contagem['recusadas']} · leituras: {contagem['leituras']}")
     print(f"Duração: {duracao:.1f}s · {args.doacoes / duracao:.1f} doações/s")
+    if contagem["aceitas"] == 0:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

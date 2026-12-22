@@ -43,6 +43,26 @@ jobs:
           fi
           kubectl config current-context
 
+      - name: Pull secret do GHCR
+        shell: bash
+        env:
+          GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
+          GHCR_PULL_USERNAME: ${{ vars.GHCR_PULL_USERNAME }}
+        run: |
+          kubectl apply -f k8s/00-namespace.yaml
+          if [ -z "$GHCR_PULL_TOKEN" ]; then
+            echo "GHCR_PULL_TOKEN não configurado: assumindo pacotes públicos no GHCR."
+            exit 0
+          fi
+          kubectl create secret docker-registry ghcr-pull-secret \
+            --namespace "$NAMESPACE" \
+            --docker-server=ghcr.io \
+            --docker-username="${GHCR_PULL_USERNAME:-$GITHUB_REPOSITORY_OWNER}" \
+            --docker-password="$GHCR_PULL_TOKEN" \
+            --dry-run=client -o yaml | kubectl apply -f -
+          kubectl patch serviceaccount default -n "$NAMESPACE" \
+            -p '{"imagePullSecrets":[{"name":"ghcr-pull-secret"}]}'
+
       - name: Secrets da aplicação
         shell: bash
         env:

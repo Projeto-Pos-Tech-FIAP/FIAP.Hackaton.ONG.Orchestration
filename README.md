@@ -347,7 +347,15 @@ Tudo é aplicado com `kubectl apply -k k8s/` no namespace `conexao-solidaria`.
 | `e2e-kubernetes.yml` | Orchestration | Cria um cluster **kind**, aplica os manifestos e o metrics-server, roda o smoke test via Kong e o app web, gera carga e exige que os HPAs recebam métricas de CPU, e confere as métricas de pods |
 | `deploy.yml` | Orchestration | Deploy opcional (`workflow_dispatch` ou `DEPLOY_ENABLED=true`) num cluster acessível pelo runner |
 
-Configuração opcional: o secret `ORCHESTRATION_TOKEN` nos repositórios das APIs (PAT com escrita neste repositório) habilita a promoção GitOps. Sem ele, a imagem é publicada e a promoção é pulada.
+Configuração opcional:
+
+| Onde | Tipo | Nome | Para quê |
+|---|---|---|---|
+| Repositórios das APIs | Secret | `ORCHESTRATION_TOKEN` | PAT com escrita neste repositório. Habilita a promoção GitOps (sem ele, a imagem é publicada e a promoção é pulada) |
+| Orchestration | Secret / Variable | `GHCR_PULL_TOKEN` / `GHCR_PULL_USERNAME` | PAT com `read:packages`, para o cluster baixar as imagens privadas do GHCR no `deploy.yml` (dispensável se os pacotes forem públicos) |
+| Orchestration | Secret | `KUBE_CONFIG` | kubeconfig em base64 do cluster de destino do `deploy.yml` |
+| Orchestration | Variable | `DEPLOY_ENABLED` / `DEPLOY_RUNS_ON` | `true` para fazer o deploy a cada push em `k8s/`; label do runner (padrão `self-hosted`, para alcançar um cluster local) |
+| Orchestration | Secrets | `MONGO_ROOT_*`, `RABBITMQ_*`, `KEYCLOAK_*`, `GRAFANA_*` | Mesmos nomes do `.env`, usados para criar os Secrets do cluster no deploy |
 
 ## 11. Segredos e segurança
 

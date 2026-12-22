@@ -11,7 +11,7 @@ O foco é **provar a arquitetura funcionando**, não ler código. A ordem segue 
    - Postman com a coleção `docs/postman/ConexaoSolidaria.postman_collection.json` e `baseUrl = http://localhost:30080`;
    - GitHub Actions de um dos serviços (ex.: CampaignsAPI) e o diagrama `docs/arquitetura.svg`;
    - o app web servido pelo cluster em http://localhost:30081 (nginx com proxy `/api` para o Kong).
-2. Gere um pouco de histórico para os gráficos não começarem vazios: crie uma campanha e rode `python scripts/gerar_carga.py --base-url http://localhost:30080 --doacoes 150`.
+2. Gere um pouco de histórico para os gráficos não começarem vazios: `python scripts/gerar_carga.py --base-url http://localhost:30080 --doacoes 150` (se não houver campanha ativa, o script entra como gestor e cria uma de demonstração).
 
 ## Roteiro
 
