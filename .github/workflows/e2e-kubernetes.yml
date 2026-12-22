@@ -58,6 +58,12 @@ jobs:
           ref: ${{ env.SERVICES_REF }}
           path: FIAP.Hackaton.ONG.BFF
 
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ github.repository_owner }}/FIAP.Hackaton.ONG.FrontEnd
+          ref: ${{ env.SERVICES_REF }}
+          path: FIAP.Hackaton.ONG.FrontEnd
+
       - name: Criar cluster kind
         uses: helm/kind-action@v1
         with:
@@ -86,6 +92,15 @@ jobs:
           for i in $(seq 1 30); do curl -s -o /dev/null http://localhost:8000/api/transparencia/campanhas && break; sleep 2; done
           python3 scripts/smoke_test.py --base-url http://localhost:8000 --timeout 90
 
+      - name: App web (nginx servindo o bundle e proxy /api para o Kong)
+        run: |
+          kubectl port-forward -n "$NAMESPACE" svc/mobile-web 8082:8080 > /tmp/pf-web.log 2>&1 &
+          for i in $(seq 1 20); do curl -sf http://localhost:8082/healthz > /dev/null && break; sleep 2; done
+          curl -sf http://localhost:8082/healthz
+          curl -sf http://localhost:8082/ | grep -q "_expo/static/js" && echo "bundle do app servido"
+          curl -sf -o /dev/null http://localhost:8082/api/transparencia/campanhas && echo "transparência via app web: HTTP 200"
+          curl -sf http://localhost:8082/api/dashboard/publico | python3 -c "import sys,json; d=json.load(sys.stdin); print(f\"dashboard público via app web: R$ {d['totalArrecadado']} em {d['totalDoacoes']} doações\")"
+
       - name: Observabilidade (targets, métricas de pods e Grafana)
         if: always()
         working-directory: FIAP.Hackaton.ONG.Orchestration
@@ -100,7 +115,7 @@ jobs:
         if: failure()
         run: |
           kubectl get events -n "$NAMESPACE" --sort-by=.lastTimestamp | tail -n 60
-          for d in identity-api campaigns-api donation-worker bff kong keycloak rabbitmq; do
+          for d in identity-api campaigns-api donation-worker bff kong keycloak rabbitmq mobile-web; do
             echo "::group::$d"
             kubectl describe deployment "$d" -n "$NAMESPACE" | tail -n 25 || true
             kubectl logs -n "$NAMESPACE" -l "app=$d" --all-containers --tail=120 --prefix || true

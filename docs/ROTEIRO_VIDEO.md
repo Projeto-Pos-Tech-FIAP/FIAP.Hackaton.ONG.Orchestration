@@ -10,7 +10,7 @@ O foco é **provar a arquitetura funcionando**, não ler código. A ordem segue 
    - RabbitMQ Management (http://localhost:31672) na aba **Queues**;
    - Postman com a coleção `docs/postman/ConexaoSolidaria.postman_collection.json` e `baseUrl = http://localhost:30080`;
    - GitHub Actions de um dos serviços (ex.: CampaignsAPI) e o diagrama `docs/arquitetura.svg`;
-   - opcional: o app (`npm run web` no FrontEnd) com `EXPO_PUBLIC_API_URL=http://localhost:30080`.
+   - o app web servido pelo cluster em http://localhost:30081 (nginx com proxy `/api` para o Kong).
 2. Gere um pouco de histórico para os gráficos não começarem vazios: crie uma campanha e rode `python scripts/gerar_carga.py --base-url http://localhost:30080 --doacoes 150`.
 
 ## Roteiro

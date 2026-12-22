@@ -2,6 +2,7 @@ import argparse
 import concurrent.futures
 import json
 import random
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -68,17 +69,19 @@ def main():
         return
 
     contagem = {"aceitas": 0, "recusadas": 0, "leituras": 0}
+    trava = threading.Lock()
 
     def tarefa(i):
         token = random.choice(tokens)
         campanha = random.choice(campanhas)
         valor = random.choice([10, 20, 25, 50, 75, 100, 150, 200, 500])
         status, _ = chamar(base, "POST", "/api/doacoes", {"idCampanha": campanha["id"], "valorDoacao": valor}, token)
-        contagem["aceitas" if status == 202 else "recusadas"] += 1
         chamar(base, "GET", "/api/transparencia/campanhas")
         chamar(base, "GET", "/api/dashboard/publico")
         chamar(base, "GET", "/api/dashboard/doador", token=token)
-        contagem["leituras"] += 3
+        with trava:
+            contagem["aceitas" if status == 202 else "recusadas"] += 1
+            contagem["leituras"] += 3
         time.sleep(args.intervalo)
 
     inicio = time.time()

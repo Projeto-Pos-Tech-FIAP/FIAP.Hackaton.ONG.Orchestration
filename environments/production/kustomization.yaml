@@ -17,6 +17,9 @@ images:
   - name: fiap-hackaton-ong/bff
     newName: ghcr.io/projeto-pos-tech-fiap/conexao-bff
     newTag: latest
+  - name: fiap-hackaton-ong/mobile-web
+    newName: ghcr.io/projeto-pos-tech-fiap/conexao-mobile-web
+    newTag: latest
 
 patches:
   - target:

@@ -38,6 +38,8 @@ resources:
   - services/donation-worker-service.yaml
   - services/bff-deployment.yaml
   - services/bff-service.yaml
+  - services/mobile-web-deployment.yaml
+  - services/mobile-web-service.yaml
 
   - gateway/kong-deployment.yaml
   - gateway/kong-service.yaml

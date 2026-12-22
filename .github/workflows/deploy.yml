@@ -73,7 +73,7 @@ jobs:
       - name: Aguardar rollout
         shell: bash
         run: |
-          for d in mongodb redis rabbitmq keycloak-postgres keycloak identity-api campaigns-api donation-worker bff kong prometheus grafana; do
+          for d in mongodb redis rabbitmq keycloak-postgres keycloak identity-api campaigns-api donation-worker bff kong mobile-web prometheus grafana; do
             kubectl rollout status "deployment/$d" -n "$NAMESPACE" --timeout=600s
           done
           kubectl get pods -n "$NAMESPACE" -o wide

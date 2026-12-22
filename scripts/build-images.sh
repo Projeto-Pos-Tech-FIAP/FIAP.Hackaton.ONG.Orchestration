@@ -10,9 +10,10 @@ declare -A SERVICES=(
   [campaigns-api]=FIAP.Hackaton.ONG.CampaignsAPI
   [donation-worker]=FIAP.Hackaton.ONG.DonationWorker
   [bff]=FIAP.Hackaton.ONG.BFF
+  [mobile-web]=FIAP.Hackaton.ONG.FrontEnd
 )
 
-for service in identity-api campaigns-api donation-worker bff; do
+for service in identity-api campaigns-api donation-worker bff mobile-web; do
   repo="$ROOT/${SERVICES[$service]}"
   image="fiap-hackaton-ong/$service:$TAG"
   if [ ! -d "$repo" ]; then

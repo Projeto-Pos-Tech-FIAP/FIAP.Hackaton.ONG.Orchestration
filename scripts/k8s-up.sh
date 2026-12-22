@@ -14,7 +14,7 @@ for deployment in mongodb redis rabbitmq keycloak-postgres keycloak; do
 done
 
 echo "==> Aguardando os serviços, o gateway e o monitoramento"
-for deployment in identity-api campaigns-api donation-worker bff kong prometheus kube-state-metrics grafana; do
+for deployment in identity-api campaigns-api donation-worker bff kong mobile-web prometheus kube-state-metrics grafana; do
   kubectl rollout status "deployment/$deployment" -n "$NAMESPACE" --timeout=600s
 done
 
@@ -24,12 +24,14 @@ cat <<'INFO'
 
 Plataforma no ar. Em clusters que expõem NodePort em localhost (Docker Desktop):
   Gateway (Kong) ........ http://localhost:30080
+  App (versão web) ...... http://localhost:30081
   Grafana ............... http://localhost:30300
   Prometheus ............ http://localhost:30090
   RabbitMQ Management ... http://localhost:31672
 
 Em minikube/kind, use port-forward:
   kubectl port-forward -n conexao-solidaria svc/kong-proxy 8000:8000
+  kubectl port-forward -n conexao-solidaria svc/mobile-web 8082:8080
   kubectl port-forward -n conexao-solidaria svc/grafana 3000:3000
   kubectl port-forward -n conexao-solidaria svc/rabbitmq 15672:15672
 INFO

@@ -59,7 +59,7 @@ flowchart LR
 
 | Componente | Tecnologia | Papel |
 |---|---|---|
-| App mobile | Expo SDK 58 / React Native / TypeScript | Telas do visitante, do doador e do gestor |
+| App mobile | Expo SDK 58 / React Native / TypeScript | Telas do visitante, do doador e do gestor. A versão web é servida por nginx na própria stack, com proxy `/api` para o Kong |
 | API Gateway | Kong 3.9 (DB-less) | Ponto único de entrada: roteamento, **JWT validado na borda**, CORS, rate limit, correlation-id, métricas |
 | IdentityAPI | .NET 10 | Cadastro de doador (CPF validado, e-mail único) e login JWT via Keycloak |
 | CampaignsAPI | .NET 10 | Campanhas (GestorONG), painel de transparência (público) e intenção de doação, que **só publica** `DoacaoRecebidaEvent` |
@@ -139,6 +139,7 @@ python scripts/smoke_test.py
 | Serviço | Endereço | Credencial |
 |---|---|---|
 | **API Gateway (Kong)** | http://localhost:8000 | — |
+| **App (versão web)** | http://localhost:8082 | gestor ou doador cadastrado |
 | IdentityAPI (Swagger) | http://localhost:5101/swagger | — |
 | CampaignsAPI (Swagger) | http://localhost:5102/swagger | — |
 | DonationWorker | http://localhost:5103/health | — |
@@ -156,6 +157,8 @@ Para parar: `docker compose down` (mantém os dados) ou `docker compose down -v`
 
 ### App mobile
 
+A versão web já sobe com o Compose em **http://localhost:8082** (nginx servindo o bundle e repassando `/api` ao Kong). Para desenvolver ou abrir no celular com o Expo Go:
+
 ```bash
 cd ../FIAP.Hackaton.ONG.FrontEnd
 npm install
@@ -170,7 +173,7 @@ Testado com **Docker Desktop Kubernetes** e **kind**, e também compatível com 
 cd FIAP.Hackaton.ONG.Orchestration
 cp .env.example .env
 
-# 1. Imagens das APIs (Docker Desktop compartilha as imagens com o cluster)
+# 1. Imagens das APIs e do app web (Docker Desktop compartilha as imagens com o cluster)
 bash scripts/build-images.sh            # minikube: --minikube | kind: --kind
 
 # 2. Secrets (a partir do .env), manifestos e espera do rollout
@@ -191,6 +194,7 @@ kubectl get pods -n conexao-solidaria -w
 | Serviço | Docker Desktop (NodePort) | minikube / kind (port-forward) |
 |---|---|---|
 | **Gateway (Kong)** | http://localhost:30080 | `kubectl port-forward -n conexao-solidaria svc/kong-proxy 8000:8000` |
+| **App (versão web)** | http://localhost:30081 | `kubectl port-forward -n conexao-solidaria svc/mobile-web 8082:8080` |
 | **Grafana** | http://localhost:30300 | `kubectl port-forward -n conexao-solidaria svc/grafana 3000:3000` |
 | Prometheus | http://localhost:30090 | `kubectl port-forward -n conexao-solidaria svc/prometheus 9090:9090` |
 | **RabbitMQ Management** | http://localhost:31672 | `kubectl port-forward -n conexao-solidaria svc/rabbitmq 15672:15672` |
@@ -315,7 +319,7 @@ Tudo é aplicado com `kubectl apply -k k8s/` no namespace `conexao-solidaria`.
 | `k8s/00-namespace.yaml` | Namespace |
 | `k8s/configmaps/` | `shared-config` + um ConfigMap por serviço (dados não sensíveis) |
 | `k8s/infrastructure/` | MongoDB, RabbitMQ e PostgreSQL (Deployment + Service + PVC), Redis, Keycloak |
-| `k8s/services/` | Deployment + Service de cada API e do worker: 2 réplicas da CampaignsAPI e do worker, rolling update com `maxUnavailable: 0`, startup/readiness/liveness probes, requests e limits |
+| `k8s/services/` | Deployment + Service de cada API, do worker e do app web: 2 réplicas da CampaignsAPI e do worker, rolling update com `maxUnavailable: 0`, startup/readiness/liveness probes, requests e limits |
 | `k8s/gateway/` | Kong (init container que gera a config) e Services `kong-proxy` (NodePort 30080) e `kong-admin` |
 | `k8s/monitoring/` | Prometheus (RBAC para descoberta e cAdvisor), kube-state-metrics, Grafana (provisionamento via ConfigMaps) |
 | `k8s/kustomization.yaml` | Junta tudo e gera os ConfigMaps a partir dos arquivos (realm, kong.yml, dashboards, config do RabbitMQ) |
@@ -325,11 +329,11 @@ Tudo é aplicado com `kubectl apply -k k8s/` no namespace `conexao-solidaria`.
 
 | Workflow | Repositório | O que faz |
 |---|---|---|
-| `dotnet-service.yml` (reutilizável) | Orchestration | `dotnet build` → **testes xUnit** (resumo + cobertura) → **build da imagem Docker** → Trivy → push no GHCR → promoção da tag no overlay (GitOps) |
+| `dotnet-service.yml` (reutilizável) | Orchestration | `dotnet build` → **testes xUnit** (unitários + integração com MongoDB via Testcontainers; resumo e cobertura) → **build da imagem Docker** → Trivy → push no GHCR → promoção da tag no overlay (GitOps) |
 | `ci-cd.yml` | cada API | Chama o workflow reutilizável a cada push na `main` (e em PRs, sem push de imagem) |
 | `ci.yml` | FrontEnd | Typecheck, lint, Jest, `expo export` e imagem web (nginx) |
 | `validate.yml` | Orchestration | `kustomize build` + **kubeconform**, garantia de rolling update, validação de JSON e do `docker compose config` |
-| `e2e-compose.yml` | Orchestration | Sobe a stack inteira no runner e roda o smoke test e a checagem de observabilidade |
+| `e2e-compose.yml` | Orchestration | Sobe a stack inteira no runner (inclusive o app web) e roda o smoke test, a checagem do app web e a de observabilidade |
 | `e2e-kubernetes.yml` | Orchestration | Cria um cluster **kind**, aplica os manifestos, roda o smoke test via Kong e confere as métricas de pods |
 | `deploy.yml` | Orchestration | Deploy opcional (`workflow_dispatch` ou `DEPLOY_ENABLED=true`) num cluster acessível pelo runner |
 

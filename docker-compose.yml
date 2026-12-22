@@ -257,6 +257,19 @@ services:
       timeout: 5s
       retries: 10
 
+  mobile-web:
+    build:
+      context: ../FIAP.Hackaton.ONG.FrontEnd
+    image: fiap-hackaton-ong/mobile-web:latest
+    container_name: conexao-mobile-web
+    environment:
+      API_GATEWAY_URL: http://kong:8000
+    ports:
+      - "8082:8080"
+    depends_on:
+      kong:
+        condition: service_healthy
+
   prometheus:
     image: prom/prometheus:v3.5.0
     container_name: conexao-prometheus
