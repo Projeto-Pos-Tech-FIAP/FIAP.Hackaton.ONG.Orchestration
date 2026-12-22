@@ -846,7 +846,7 @@
       "id": 13,
       "gridPos": {
         "h": 4,
-        "w": 6,
+        "w": 5,
         "x": 0,
         "y": 25
       },
@@ -917,8 +917,83 @@
       "id": 14,
       "gridPos": {
         "h": 4,
-        "w": 6,
-        "x": 6,
+        "w": 5,
+        "x": 5,
+        "y": 25
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Eventos no outbox",
+      "description": "Eventos gravados junto com a campanha ou o doador que ainda aguardam publicação pelo OutboxRelay.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 20
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum(conexao_outbox_pendentes) or vector(0)",
+          "legendFormat": "",
+          "range": true,
+          "instant": false,
+          "refId": "A",
+          "format": "time_series"
+        }
+      ],
+      "id": 15,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 10,
         "y": 25
       },
       "datasource": {
@@ -981,11 +1056,11 @@
           "format": "time_series"
         }
       ],
-      "id": 15,
+      "id": 16,
       "gridPos": {
         "h": 4,
-        "w": 6,
-        "x": 12,
+        "w": 5,
+        "x": 14,
         "y": 25
       },
       "datasource": {
@@ -1056,11 +1131,11 @@
           "format": "time_series"
         }
       ],
-      "id": 16,
+      "id": 17,
       "gridPos": {
         "h": 4,
-        "w": 6,
-        "x": 18,
+        "w": 5,
+        "x": 19,
         "y": 25
       },
       "datasource": {
@@ -1147,7 +1222,7 @@
           "format": "time_series"
         }
       ],
-      "id": 17,
+      "id": 18,
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -1225,7 +1300,7 @@
           "format": "time_series"
         }
       ],
-      "id": 18,
+      "id": 19,
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -1240,7 +1315,7 @@
     {
       "type": "row",
       "title": "Kubernetes",
-      "id": 19,
+      "id": 20,
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -1309,7 +1384,7 @@
           "format": "time_series"
         }
       ],
-      "id": 20,
+      "id": 21,
       "gridPos": {
         "h": 5,
         "w": 16,
@@ -1384,7 +1459,7 @@
           "format": "time_series"
         }
       ],
-      "id": 21,
+      "id": 22,
       "gridPos": {
         "h": 5,
         "w": 8,

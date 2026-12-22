@@ -48,5 +48,5 @@
 | Kubernetes (Deployments, Services, ConfigMaps) | `k8s/` no repositório de orquestração |
 | `/health` e `/metrics` + dashboard no Grafana | Todos os serviços; 5 dashboards provisionados |
 | Pipeline a cada push com build e imagem Docker | GitHub Actions em cada repositório (reutilizável no Orchestration) |
-| Bônus: testes unitários na CI | xUnit nas 4 APIs (147 testes unitários + 12 de integração com MongoDB real via Testcontainers) e Jest no app (37 testes), executados no pipeline |
+| Bônus: testes unitários na CI | xUnit nas 4 APIs (145 testes unitários + 22 de integração com MongoDB real via Testcontainers) e Jest no app (37 testes), executados no pipeline |
 | Bônus: API Gateway | Kong (DB-less) roteando todos os microsserviços |

@@ -264,6 +264,7 @@ Para **ver a mensagem na fila** durante a demonstração, pare o worker por um i
 Garantias:
 
 - **Publisher confirms** e `mandatory=true`: a API só responde `202` depois que o broker confirma a mensagem;
+- **Transactional Outbox no documento** para os eventos de campanha e de cadastro de doador: o evento é gravado na mesma operação atômica do dado e publicado por um `OutboxRelay`, então nunca existe "gravou mas não publicou";
 - **Ack manual** depois do processamento;
 - **Consumidores idempotentes**: o worker não soma a mesma doação duas vezes, e o BFF faz upserts;
 - **Reentrega limitada** e **DLQ** para mensagens que falham repetidamente ou chegam malformadas;
@@ -304,11 +305,11 @@ Dashboards provisionados no Grafana (pasta **Conexão Solidária**):
 |---|---|
 | **Saúde da Plataforma** (home) | Serviços UP/DOWN, health check de cada dependência, consumidores ativos, req/s, % 5xx, p95, fila do worker, DLQ, doações aceitas x creditadas, réplicas e reinícios |
 | **APIs — Throughput, Latência e Erros** | Req/s por serviço, endpoint e status, p50/p95/p99, taxa de erro, endpoints mais chamados e mais lentos, Kong (req/s, latência total x upstream, 401/429, bytes) |
-| **Fluxo de Doações — Negócio e Mensageria** | Intenções aceitas, doações creditadas, valor creditado (R$), recusas e rejeições, reentregas ignoradas, latência API → worker, eventos publicados e consumidos, fila, DLQ, logins, cache do BFF |
+| **Fluxo de Doações — Negócio e Mensageria** | Intenções aceitas, doações creditadas, valor creditado (R$), recusas e rejeições, reentregas ignoradas, latência API → worker, eventos publicados e consumidos, fila, DLQ, outbox (pendentes e publicados), tempo de publicação, logins, cache do BFF |
 | **RabbitMQ — Broker** | Conexões, canais, consumidores, publicadas/roteadas/entregues/ack por segundo, publisher confirms, mensagens prontas e sem ack por fila, dead-lettering |
 | **Recursos — Pods Kubernetes e Runtime .NET** | CPU e memória por pod (e em relação ao limite), réplicas, reinícios, fase dos pods, rede, CPU/memória/GC/threads de cada serviço .NET |
 
-Os JSONs ficam em [`k8s/monitoring/dashboards/`](k8s/monitoring/dashboards). O script [`scripts/check_observability.py`](scripts/check_observability.py) confere se todos os targets estão UP, se toda métrica usada nos dashboards existe no Prometheus e se os 5 dashboards foram provisionados. A CI roda esse script.
+Os JSONs ficam em [`k8s/monitoring/dashboards/`](k8s/monitoring/dashboards) e são gerados por [`scripts/gerar_dashboards.py`](scripts/gerar_dashboards.py) (`python scripts/gerar_dashboards.py k8s/monitoring/dashboards`). O script [`scripts/check_observability.py`](scripts/check_observability.py) confere se todos os targets estão UP, se toda métrica usada nos dashboards existe no Prometheus e se os 5 dashboards foram provisionados. A CI roda esse script.
 
 ## 9. Manifestos Kubernetes
 
