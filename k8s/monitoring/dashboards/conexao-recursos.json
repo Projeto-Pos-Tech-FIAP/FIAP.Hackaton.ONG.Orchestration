@@ -680,7 +680,7 @@
     },
     {
       "type": "row",
-      "title": "Runtime .NET por serviço",
+      "title": "Autoescala (HorizontalPodAutoscaler)",
       "id": 10,
       "collapsed": false,
       "gridPos": {
@@ -688,6 +688,184 @@
         "w": 24,
         "x": 0,
         "y": 33
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Réplicas por HPA: atuais x desejadas",
+      "description": "Exige o metrics-server (scripts/instalar-metrics-server.sh) para o HPA escalar por CPU.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisPlacement": "auto",
+            "axisSoftMin": 0
+          },
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum by (horizontalpodautoscaler) (kube_horizontalpodautoscaler_status_current_replicas{namespace=\"conexao-solidaria\"})",
+          "legendFormat": "{{horizontalpodautoscaler}} atuais",
+          "range": true,
+          "instant": false,
+          "refId": "A",
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum by (horizontalpodautoscaler) (kube_horizontalpodautoscaler_status_desired_replicas{namespace=\"conexao-solidaria\"})",
+          "legendFormat": "{{horizontalpodautoscaler}} desejadas",
+          "range": true,
+          "instant": false,
+          "refId": "B",
+          "format": "time_series"
+        }
+      ],
+      "id": 11,
+      "gridPos": {
+        "h": 8,
+        "w": 16,
+        "x": 0,
+        "y": 34
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Réplicas em relação ao máximo do HPA",
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "percent",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "sizing": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "100 * sum by (horizontalpodautoscaler) (kube_horizontalpodautoscaler_status_current_replicas{namespace=\"conexao-solidaria\"}) / sum by (horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"conexao-solidaria\"})",
+          "legendFormat": "{{horizontalpodautoscaler}}",
+          "range": true,
+          "instant": false,
+          "refId": "A",
+          "format": "time_series"
+        }
+      ],
+      "id": 12,
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 34
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      }
+    },
+    {
+      "type": "row",
+      "title": "Runtime .NET por serviço",
+      "id": 13,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 42
       },
       "panels": []
     },
@@ -757,12 +935,12 @@
           "format": "time_series"
         }
       ],
-      "id": 11,
+      "id": 14,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 34
+        "y": 43
       },
       "datasource": {
         "type": "prometheus",
@@ -834,12 +1012,12 @@
           "format": "time_series"
         }
       ],
-      "id": 12,
+      "id": 15,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 34
+        "y": 43
       },
       "datasource": {
         "type": "prometheus",
@@ -911,12 +1089,12 @@
           "format": "time_series"
         }
       ],
-      "id": 13,
+      "id": 16,
       "gridPos": {
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 42
+        "y": 51
       },
       "datasource": {
         "type": "prometheus",
@@ -989,12 +1167,12 @@
           "format": "time_series"
         }
       ],
-      "id": 14,
+      "id": 17,
       "gridPos": {
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 42
+        "y": 51
       },
       "datasource": {
         "type": "prometheus",
@@ -1067,12 +1245,12 @@
           "format": "time_series"
         }
       ],
-      "id": 15,
+      "id": 18,
       "gridPos": {
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 42
+        "y": 51
       },
       "datasource": {
         "type": "prometheus",

@@ -32,12 +32,13 @@ jobs:
         run: |
           kubectl kustomize k8s > "$RUNNER_TEMP/base.yaml"
           kubectl kustomize environments/production > "$RUNNER_TEMP/production.yaml"
+          kubectl kustomize k8s/addons/metrics-server > "$RUNNER_TEMP/addons.yaml"
 
       - name: Validar schemas
         run: |
           kubeconform -summary -strict -ignore-missing-schemas \
             -kubernetes-version "$K8S_SCHEMA_VERSION" \
-            "$RUNNER_TEMP/base.yaml" "$RUNNER_TEMP/production.yaml"
+            "$RUNNER_TEMP/base.yaml" "$RUNNER_TEMP/production.yaml" "$RUNNER_TEMP/addons.yaml"
 
       - name: Garantir rolling update sem indisponibilidade
         run: |

@@ -6,7 +6,6 @@ metadata:
     app: campaigns-api
     tier: service
 spec:
-  replicas: 2
   revisionHistoryLimit: 5
   minReadySeconds: 5
   strategy:

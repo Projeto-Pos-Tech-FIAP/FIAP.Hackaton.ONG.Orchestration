@@ -41,6 +41,10 @@ resources:
   - services/mobile-web-deployment.yaml
   - services/mobile-web-service.yaml
 
+  - autoscaling/campaigns-api-hpa.yaml
+  - autoscaling/donation-worker-hpa.yaml
+  - autoscaling/bff-hpa.yaml
+
   - gateway/kong-deployment.yaml
   - gateway/kong-service.yaml
 

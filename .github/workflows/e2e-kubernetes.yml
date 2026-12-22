@@ -81,6 +81,10 @@ jobs:
           cp .env.example .env
           bash scripts/k8s-up.sh
 
+      - name: metrics-server (para o HPA)
+        working-directory: FIAP.Hackaton.ONG.Orchestration
+        run: bash scripts/instalar-metrics-server.sh
+
       - name: kubectl get pods
         if: always()
         run: kubectl get pods,svc -n "$NAMESPACE" -o wide
@@ -100,6 +104,25 @@ jobs:
           curl -sf http://localhost:8082/ | grep -q "_expo/static/js" && echo "bundle do app servido"
           curl -sf -o /dev/null http://localhost:8082/api/transparencia/campanhas && echo "transparência via app web: HTTP 200"
           curl -sf http://localhost:8082/api/dashboard/publico | python3 -c "import sys,json; d=json.load(sys.stdin); print(f\"dashboard público via app web: R$ {d['totalArrecadado']} em {d['totalDoacoes']} doações\")"
+
+      - name: Autoescala (carga + HPA com métricas de CPU)
+        working-directory: FIAP.Hackaton.ONG.Orchestration
+        run: |
+          if ! curl -s -o /dev/null http://localhost:8000/api/transparencia/campanhas; then
+            kubectl port-forward -n "$NAMESPACE" svc/kong-proxy 8000:8000 > /tmp/pf-kong-2.log 2>&1 &
+            sleep 3
+          fi
+          python3 scripts/gerar_carga.py --base-url http://localhost:8000 --doadores 4 --doacoes 300 --concorrencia 12 --intervalo 0
+          sem_metrica=1
+          for i in $(seq 1 30); do
+            estado=$(kubectl get hpa -n "$NAMESPACE" -o custom-columns=HPA:.metadata.name,CPU:.status.currentMetrics[0].resource.current.averageUtilization --no-headers)
+            echo "$estado"
+            if ! echo "$estado" | grep -q "<none>"; then sem_metrica=0; break; fi
+            sleep 5
+          done
+          kubectl get hpa -n "$NAMESPACE"
+          kubectl top pods -n "$NAMESPACE" || true
+          if [ "$sem_metrica" = "1" ]; then echo "::error::HPA sem métricas de CPU do metrics-server"; exit 1; fi
 
       - name: Observabilidade (targets, métricas de pods e Grafana)
         if: always()

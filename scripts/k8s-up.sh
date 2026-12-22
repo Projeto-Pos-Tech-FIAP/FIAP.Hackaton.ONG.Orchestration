@@ -20,6 +20,12 @@ done
 
 kubectl get pods -n "$NAMESPACE" -o wide
 
+if ! kubectl get apiservice v1beta1.metrics.k8s.io > /dev/null 2>&1; then
+  echo ""
+  echo "Aviso: o cluster não tem metrics-server; os HPAs mantêm o mínimo de réplicas mas não escalam por CPU."
+  echo "Instale com: bash scripts/instalar-metrics-server.sh"
+fi
+
 cat <<'INFO'
 
 Plataforma no ar. Em clusters que expõem NodePort em localhost (Docker Desktop):

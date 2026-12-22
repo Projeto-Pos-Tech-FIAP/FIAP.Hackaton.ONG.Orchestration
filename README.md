@@ -202,11 +202,18 @@ kubectl get pods -n conexao-solidaria -w
 
 Smoke test contra o cluster: `python scripts/smoke_test.py --base-url http://localhost:30080`.
 
-Escalar o worker para ver o throughput nos dashboards:
+### Autoescala (HPA)
+
+CampaignsAPI (2 a 5 pods), DonationWorker (2 a 6) e BFF (1 a 3) têm **HorizontalPodAutoscaler** por CPU. Docker Desktop, kind e minikube não trazem o metrics-server por padrão. Instale o addon versionado neste repositório:
 
 ```bash
-kubectl scale deployment/donation-worker --replicas=4 -n conexao-solidaria
+bash scripts/instalar-metrics-server.sh        # k8s/addons/metrics-server
+kubectl get hpa -n conexao-solidaria -w        # acompanhe enquanto gera carga
+python scripts/gerar_carga.py --base-url http://localhost:30080 --doacoes 500 --concorrencia 16 --intervalo 0
+kubectl top pods -n conexao-solidaria
 ```
+
+Sem o metrics-server os HPAs mantêm o mínimo de réplicas, mas não escalam. As réplicas atuais e desejadas aparecem no dashboard **Recursos** do Grafana. Para escalar manualmente: `kubectl scale deployment/donation-worker --replicas=4 -n conexao-solidaria` (o HPA volta a ajustar depois).
 
 Para remover tudo: `kubectl delete -k k8s/` (os PVCs são apagados junto com o namespace).
 
@@ -307,7 +314,7 @@ Dashboards provisionados no Grafana (pasta **Conexão Solidária**):
 | **APIs — Throughput, Latência e Erros** | Req/s por serviço, endpoint e status, p50/p95/p99, taxa de erro, endpoints mais chamados e mais lentos, Kong (req/s, latência total x upstream, 401/429, bytes) |
 | **Fluxo de Doações — Negócio e Mensageria** | Intenções aceitas, doações creditadas, valor creditado (R$), recusas e rejeições, reentregas ignoradas, latência API → worker, eventos publicados e consumidos, fila, DLQ, outbox (pendentes e publicados), tempo de publicação, logins, cache do BFF |
 | **RabbitMQ — Broker** | Conexões, canais, consumidores, publicadas/roteadas/entregues/ack por segundo, publisher confirms, mensagens prontas e sem ack por fila, dead-lettering |
-| **Recursos — Pods Kubernetes e Runtime .NET** | CPU e memória por pod (e em relação ao limite), réplicas, reinícios, fase dos pods, rede, CPU/memória/GC/threads de cada serviço .NET |
+| **Recursos — Pods Kubernetes e Runtime .NET** | CPU e memória por pod (e em relação ao limite), réplicas, reinícios, fase dos pods, rede, **réplicas do HPA (atuais x desejadas)**, CPU/memória/GC/threads de cada serviço .NET |
 
 Os JSONs ficam em [`k8s/monitoring/dashboards/`](k8s/monitoring/dashboards) e são gerados por [`scripts/gerar_dashboards.py`](scripts/gerar_dashboards.py) (`python scripts/gerar_dashboards.py k8s/monitoring/dashboards`). O script [`scripts/check_observability.py`](scripts/check_observability.py) confere se todos os targets estão UP, se toda métrica usada nos dashboards existe no Prometheus e se os 5 dashboards foram provisionados. A CI roda esse script.
 
@@ -321,6 +328,8 @@ Tudo é aplicado com `kubectl apply -k k8s/` no namespace `conexao-solidaria`.
 | `k8s/configmaps/` | `shared-config` + um ConfigMap por serviço (dados não sensíveis) |
 | `k8s/infrastructure/` | MongoDB, RabbitMQ e PostgreSQL (Deployment + Service + PVC), Redis, Keycloak |
 | `k8s/services/` | Deployment + Service de cada API, do worker e do app web: 2 réplicas da CampaignsAPI e do worker, rolling update com `maxUnavailable: 0`, startup/readiness/liveness probes, requests e limits |
+| `k8s/autoscaling/` | HorizontalPodAutoscaler (CPU) da CampaignsAPI, do DonationWorker e do BFF |
+| `k8s/addons/metrics-server/` | metrics-server (kube-system), aplicado à parte por `scripts/instalar-metrics-server.sh` |
 | `k8s/gateway/` | Kong (init container que gera a config) e Services `kong-proxy` (NodePort 30080) e `kong-admin` |
 | `k8s/monitoring/` | Prometheus (RBAC para descoberta e cAdvisor), kube-state-metrics, Grafana (provisionamento via ConfigMaps) |
 | `k8s/kustomization.yaml` | Junta tudo e gera os ConfigMaps a partir dos arquivos (realm, kong.yml, dashboards, config do RabbitMQ) |
@@ -335,7 +344,7 @@ Tudo é aplicado com `kubectl apply -k k8s/` no namespace `conexao-solidaria`.
 | `ci.yml` | FrontEnd | Typecheck, lint, Jest, `expo export` e imagem web (nginx) |
 | `validate.yml` | Orchestration | `kustomize build` + **kubeconform**, garantia de rolling update, validação de JSON e do `docker compose config` |
 | `e2e-compose.yml` | Orchestration | Sobe a stack inteira no runner (inclusive o app web) e roda o smoke test, a checagem do app web e a de observabilidade |
-| `e2e-kubernetes.yml` | Orchestration | Cria um cluster **kind**, aplica os manifestos, roda o smoke test via Kong e confere as métricas de pods |
+| `e2e-kubernetes.yml` | Orchestration | Cria um cluster **kind**, aplica os manifestos e o metrics-server, roda o smoke test via Kong e o app web, gera carga e exige que os HPAs recebam métricas de CPU, e confere as métricas de pods |
 | `deploy.yml` | Orchestration | Deploy opcional (`workflow_dispatch` ou `DEPLOY_ENABLED=true`) num cluster acessível pelo runner |
 
 Configuração opcional: o secret `ORCHESTRATION_TOKEN` nos repositórios das APIs (PAT com escrita neste repositório) habilita a promoção GitOps. Sem ele, a imagem é publicada e a promoção é pulada.

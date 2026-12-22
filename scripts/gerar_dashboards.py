@@ -448,6 +448,16 @@ def recursos():
             (f"sum by (pod) (rate(container_network_transmit_bytes_total{{{NS}}}[2m]))", "{{pod}} tx"),
         ], unit="Bps", fill=0)),
     ])
+    b.row("Autoescala (HorizontalPodAutoscaler)")
+    b.line(8, [
+        (16, timeseries("Réplicas por HPA: atuais x desejadas", [
+            (f"sum by (horizontalpodautoscaler) (kube_horizontalpodautoscaler_status_current_replicas{{{NS}}})", "{{horizontalpodautoscaler}} atuais"),
+            (f"sum by (horizontalpodautoscaler) (kube_horizontalpodautoscaler_status_desired_replicas{{{NS}}})", "{{horizontalpodautoscaler}} desejadas"),
+        ], decimals=0, fill=0, description="Exige o metrics-server (scripts/instalar-metrics-server.sh) para o HPA escalar por CPU.")),
+        (8, bargauge("Réplicas em relação ao máximo do HPA",
+                     f"100 * sum by (horizontalpodautoscaler) (kube_horizontalpodautoscaler_status_current_replicas{{{NS}}}) / sum by (horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_max_replicas{{{NS}}})",
+                     "{{horizontalpodautoscaler}}", max_value=100)),
+    ])
     b.row("Runtime .NET por serviço")
     sel = f'job=~"{APIS}"'
     b.line(8, [

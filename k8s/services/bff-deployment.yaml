@@ -6,7 +6,6 @@ metadata:
     app: bff
     tier: service
 spec:
-  replicas: 1
   revisionHistoryLimit: 5
   minReadySeconds: 5
   strategy:

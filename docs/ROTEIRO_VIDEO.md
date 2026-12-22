@@ -4,7 +4,7 @@ O foco é **provar a arquitetura funcionando**, não ler código. A ordem segue 
 
 ## Preparação (antes de gravar)
 
-1. Suba a plataforma no Kubernetes (`bash scripts/k8s-up.sh`) e deixe abertos:
+1. Suba a plataforma no Kubernetes (`bash scripts/k8s-up.sh` e `bash scripts/instalar-metrics-server.sh`) e deixe abertos:
    - terminal com `kubectl get pods -n conexao-solidaria`;
    - Grafana (http://localhost:30300) no dashboard **Conexão Solidária — Saúde da Plataforma**, em outra aba o **Fluxo de Doações**, com intervalo "Last 15 minutes" e refresh de 10 s;
    - RabbitMQ Management (http://localhost:31672) na aba **Queues**;
@@ -25,7 +25,7 @@ O foco é **provar a arquitetura funcionando**, não ler código. A ordem segue 
 | 7:30–9:00 | **(d.ii) Criação de campanha** | Postman: *Criar campanha* (201). Mostrar as regras: término no passado (400) e meta zero (400). Mostrar *Doador não gerencia campanhas (403)*. Opcional: a mesma criação pelo app, na aba Campanhas do gestor. |
 | 9:00–12:30 | **(d.iii) Doação assíncrona** | 1) `kubectl scale deployment/donation-worker --replicas=0 -n conexao-solidaria` para a mensagem ficar visível na fila. 2) Postman: *Painel antes da doação* (valor atual). 3) *Enviar intenção de doação*: mostrar o **payload** `{ idCampanha, valorDoacao }` e a resposta **202 Accepted**. 4) RabbitMQ → Queues → `donation-worker.doacao-recebida` com **Ready = 1** → *Get messages* mostrando o `DoacaoRecebidaEvent` (properties com `type`, `message_id` e `correlation_id`). 5) `kubectl scale deployment/donation-worker --replicas=2 -n conexao-solidaria` → a fila zera. 6) Postman: *Painel de transparência* com o **valor total arrecadado atualizado pelo worker**. 7) No Grafana **Fluxo de Doações**: "Intenções aceitas" e "Doações creditadas" subindo, latência API → worker. |
 | 12:30–13:30 | Regra de campanha encerrada | Postman: *Cancelar campanha* → *Doação para campanha cancelada (400)*. A campanha some do painel público. |
-| 13:30–14:30 | Throughput e BFF | Rodar `python scripts/gerar_carga.py --base-url http://localhost:30080` e mostrar no Grafana os gráficos de req/s, doações por minuto, fila e CPU dos pods reagindo em tempo real. Mostrar o app no dashboard do doador (doação "Em processamento" → "Confirmada") ou o `GET /api/dashboard/gestor`. |
+| 13:30–14:30 | Throughput, autoescala e BFF | Em um terminal, `kubectl get hpa -n conexao-solidaria -w`. Em outro, `python scripts/gerar_carga.py --base-url http://localhost:30080 --doacoes 500 --concorrencia 16 --intervalo 0`. Mostrar o HPA subindo réplicas e, no Grafana, req/s, doações por minuto, fila, CPU dos pods e o painel "Réplicas por HPA" reagindo em tempo real. Fechar com o app no dashboard do doador (doação "Em processamento" → "Confirmada"). |
 | 14:30–15:00 | Encerramento | Recapitular: microsserviços, mensageria assíncrona, K8s, observabilidade, CI/CD com testes. Links no relatório de entrega. |
 
 ## Comandos de apoio
