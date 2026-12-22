@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: donation-worker-config
+  labels:
+    app: donation-worker
+data:
+  RabbitMq__ClientName: donation-worker
+  RabbitMq__PrefetchCount: "10"
+  MongoDb__Database: ong_campanhas

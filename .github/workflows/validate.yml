@@ -1,0 +1,72 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  KUBECONFORM_VERSION: "v0.6.7"
+  K8S_SCHEMA_VERSION: "1.30.0"
+
+jobs:
+  manifests:
+    name: Manifestos Kubernetes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Instalar kubeconform
+        run: |
+          curl -sSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP" kubeconform
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Renderizar base e overlay
+        run: |
+          kubectl kustomize k8s > "$RUNNER_TEMP/base.yaml"
+          kubectl kustomize environments/production > "$RUNNER_TEMP/production.yaml"
+
+      - name: Validar schemas
+        run: |
+          kubeconform -summary -strict -ignore-missing-schemas \
+            -kubernetes-version "$K8S_SCHEMA_VERSION" \
+            "$RUNNER_TEMP/base.yaml" "$RUNNER_TEMP/production.yaml"
+
+      - name: Garantir rolling update sem indisponibilidade
+        run: |
+          bad=$(yq ea 'select(.kind == "Deployment" and .metadata.labels.tier == "service" and .spec.strategy.rollingUpdate.maxUnavailable != 0) | .metadata.name' "$RUNNER_TEMP/base.yaml")
+          if [ -n "$bad" ]; then echo "::error::Deployments sem maxUnavailable=0: $bad"; exit 1; fi
+          missing=$(yq ea 'select(.kind == "Deployment" and .metadata.labels.tier == "service" and .spec.template.spec.containers[0].readinessProbe == null) | .metadata.name' "$RUNNER_TEMP/base.yaml")
+          if [ -n "$missing" ]; then echo "::error::Deployments sem readinessProbe: $missing"; exit 1; fi
+
+      - name: Validar JSON (dashboards e realm) e script do gateway
+        run: |
+          for f in k8s/monitoring/dashboards/*.json k8s/keycloak/*.json docs/postman/*.json; do
+            python3 -m json.tool "$f" > /dev/null && echo "ok $f"
+          done
+          python3 -m py_compile k8s/gateway/render-kong-config.py scripts/smoke_test.py
+
+      - name: Resumo
+        run: |
+          {
+            echo "### Recursos renderizados (k8s/)"
+            echo ""
+            yq ea '.kind' "$RUNNER_TEMP/base.yaml" | sort | uniq -c | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  compose:
+    name: docker-compose
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: docker compose config
+        run: |
+          cp .env.example .env
+          docker compose config -q

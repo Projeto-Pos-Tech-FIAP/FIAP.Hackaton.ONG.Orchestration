@@ -1,0 +1,84 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: conexao-solidaria
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: conexao-solidaria
+
+resources:
+  - 00-namespace.yaml
+
+  - configmaps/shared-config.yaml
+  - configmaps/identity-api-config.yaml
+  - configmaps/campaigns-api-config.yaml
+  - configmaps/donation-worker-config.yaml
+  - configmaps/bff-config.yaml
+
+  - infrastructure/mongodb-pvc.yaml
+  - infrastructure/mongodb-deployment.yaml
+  - infrastructure/mongodb-service.yaml
+  - infrastructure/redis-deployment.yaml
+  - infrastructure/redis-service.yaml
+  - infrastructure/rabbitmq-pvc.yaml
+  - infrastructure/rabbitmq-deployment.yaml
+  - infrastructure/rabbitmq-service.yaml
+  - infrastructure/keycloak-postgres-pvc.yaml
+  - infrastructure/keycloak-postgres-deployment.yaml
+  - infrastructure/keycloak-postgres-service.yaml
+  - infrastructure/keycloak-deployment.yaml
+  - infrastructure/keycloak-service.yaml
+
+  - services/identity-api-deployment.yaml
+  - services/identity-api-service.yaml
+  - services/campaigns-api-deployment.yaml
+  - services/campaigns-api-service.yaml
+  - services/donation-worker-deployment.yaml
+  - services/donation-worker-service.yaml
+  - services/bff-deployment.yaml
+  - services/bff-service.yaml
+
+  - gateway/kong-deployment.yaml
+  - gateway/kong-service.yaml
+
+  - monitoring/prometheus-rbac.yaml
+  - monitoring/prometheus-deployment.yaml
+  - monitoring/prometheus-service.yaml
+  - monitoring/kube-state-metrics.yaml
+  - monitoring/grafana-deployment.yaml
+  - monitoring/grafana-service.yaml
+
+configMapGenerator:
+  - name: rabbitmq-config
+    files:
+      - infrastructure/rabbitmq/rabbitmq.conf
+      - infrastructure/rabbitmq/enabled_plugins
+  - name: keycloak-realm
+    files:
+      - keycloak/realm-conexao-solidaria.json
+  - name: kong-template
+    files:
+      - gateway/kong.yml
+  - name: kong-render-script
+    files:
+      - gateway/render-kong-config.py
+  - name: prometheus-config
+    files:
+      - monitoring/prometheus/prometheus.yml
+  - name: grafana-datasources
+    files:
+      - monitoring/grafana/datasources.yml
+  - name: grafana-dashboard-provider
+    files:
+      - monitoring/grafana/dashboards-provider.yml
+  - name: grafana-dashboards
+    files:
+      - monitoring/dashboards/conexao-saude-plataforma.json
+      - monitoring/dashboards/conexao-apis-throughput.json
+      - monitoring/dashboards/conexao-fluxo-doacoes.json
+      - monitoring/dashboards/conexao-rabbitmq.json
+      - monitoring/dashboards/conexao-recursos.json
+
+generatorOptions:
+  disableNameSuffixHash: true

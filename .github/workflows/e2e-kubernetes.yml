@@ -1,0 +1,108 @@
+name: e2e-kubernetes
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "k8s/**"
+      - "scripts/**"
+      - ".github/workflows/e2e-kubernetes.yml"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch dos repositórios de serviço"
+        required: false
+        default: "main"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-kubernetes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Cluster kind + manifestos + smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SERVICES_REF: ${{ inputs.ref || 'main' }}
+      NAMESPACE: conexao-solidaria
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: FIAP.Hackaton.ONG.Orchestration
+
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ github.repository_owner }}/FIAP.Hackaton.ONG.IdentityAPI
+          ref: ${{ env.SERVICES_REF }}
+          path: FIAP.Hackaton.ONG.IdentityAPI
+
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ github.repository_owner }}/FIAP.Hackaton.ONG.CampaignsAPI
+          ref: ${{ env.SERVICES_REF }}
+          path: FIAP.Hackaton.ONG.CampaignsAPI
+
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ github.repository_owner }}/FIAP.Hackaton.ONG.DonationWorker
+          ref: ${{ env.SERVICES_REF }}
+          path: FIAP.Hackaton.ONG.DonationWorker
+
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ github.repository_owner }}/FIAP.Hackaton.ONG.BFF
+          ref: ${{ env.SERVICES_REF }}
+          path: FIAP.Hackaton.ONG.BFF
+
+      - name: Criar cluster kind
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: conexao
+
+      - name: Build das imagens e carga no kind
+        working-directory: FIAP.Hackaton.ONG.Orchestration
+        env:
+          KIND_CLUSTER: conexao
+        run: bash scripts/build-images.sh --kind
+
+      - name: Secrets, manifestos e rollout
+        working-directory: FIAP.Hackaton.ONG.Orchestration
+        run: |
+          cp .env.example .env
+          bash scripts/k8s-up.sh
+
+      - name: kubectl get pods
+        if: always()
+        run: kubectl get pods,svc -n "$NAMESPACE" -o wide
+
+      - name: Smoke test via Kong
+        working-directory: FIAP.Hackaton.ONG.Orchestration
+        run: |
+          kubectl port-forward -n "$NAMESPACE" svc/kong-proxy 8000:8000 > /tmp/pf-kong.log 2>&1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null http://localhost:8000/api/transparencia/campanhas && break; sleep 2; done
+          python3 scripts/smoke_test.py --base-url http://localhost:8000 --timeout 90
+
+      - name: Observabilidade (targets, métricas de pods e Grafana)
+        if: always()
+        working-directory: FIAP.Hackaton.ONG.Orchestration
+        run: |
+          kubectl port-forward -n "$NAMESPACE" svc/prometheus 9090:9090 > /tmp/pf-prom.log 2>&1 &
+          kubectl port-forward -n "$NAMESPACE" svc/grafana 3000:3000 > /tmp/pf-grafana.log 2>&1 &
+          sleep 40
+          set -a; . ./.env; set +a
+          python3 scripts/check_observability.py --kubernetes --grafana-password "$GRAFANA_ADMIN_PASSWORD"
+
+      - name: Diagnóstico em caso de falha
+        if: failure()
+        run: |
+          kubectl get events -n "$NAMESPACE" --sort-by=.lastTimestamp | tail -n 60
+          for d in identity-api campaigns-api donation-worker bff kong keycloak rabbitmq; do
+            echo "::group::$d"
+            kubectl describe deployment "$d" -n "$NAMESPACE" | tail -n 25 || true
+            kubectl logs -n "$NAMESPACE" -l "app=$d" --all-containers --tail=120 --prefix || true
+            echo "::endgroup::"
+          done

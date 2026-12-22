@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shared-config
+  labels:
+    app.kubernetes.io/part-of: conexao-solidaria
+data:
+  ASPNETCORE_ENVIRONMENT: Production
+  Swagger__Enabled: "true"
+  RabbitMq__HostName: rabbitmq
+  RabbitMq__Port: "5672"
+  RabbitMq__VirtualHost: /
+  Keycloak__Authority: http://keycloak:8080/realms/ConexaoSolidaria
+  Keycloak__Audience: conexao-api
+  Keycloak__RequireHttpsMetadata: "false"

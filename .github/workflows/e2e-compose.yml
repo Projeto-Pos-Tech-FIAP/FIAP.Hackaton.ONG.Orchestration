@@ -1,0 +1,127 @@
+name: e2e-compose
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch dos repositórios de serviço"
+        required: false
+        default: "main"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-compose-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Stack completa no Docker Compose + smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SERVICES_REF: ${{ inputs.ref || 'main' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: FIAP.Hackaton.ONG.Orchestration
+
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ github.repository_owner }}/FIAP.Hackaton.ONG.IdentityAPI
+          ref: ${{ env.SERVICES_REF }}
+          path: FIAP.Hackaton.ONG.IdentityAPI
+
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ github.repository_owner }}/FIAP.Hackaton.ONG.CampaignsAPI
+          ref: ${{ env.SERVICES_REF }}
+          path: FIAP.Hackaton.ONG.CampaignsAPI
+
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ github.repository_owner }}/FIAP.Hackaton.ONG.DonationWorker
+          ref: ${{ env.SERVICES_REF }}
+          path: FIAP.Hackaton.ONG.DonationWorker
+
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ github.repository_owner }}/FIAP.Hackaton.ONG.BFF
+          ref: ${{ env.SERVICES_REF }}
+          path: FIAP.Hackaton.ONG.BFF
+
+      - name: Subir a stack
+        working-directory: FIAP.Hackaton.ONG.Orchestration
+        run: |
+          cp .env.example .env
+          docker compose up -d --build
+          docker compose ps
+
+      - name: Aguardar gateway e serviços
+        working-directory: FIAP.Hackaton.ONG.Orchestration
+        run: |
+          for i in $(seq 1 90); do
+            ok=0
+            for porta in 5101 5102 5103 5104; do
+              curl -sf "http://localhost:$porta/health" > /dev/null && ok=$((ok + 1))
+            done
+            if [ "$ok" = "4" ] && curl -sf http://localhost:8000/api/transparencia/campanhas > /dev/null; then
+              echo "Plataforma pronta após $((i * 5))s"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::A plataforma não ficou pronta"
+          for porta in 5101 5102 5103 5104; do curl -s "http://localhost:$porta/health" || true; echo; done
+          exit 1
+
+      - name: Smoke test ponta a ponta via Kong
+        working-directory: FIAP.Hackaton.ONG.Orchestration
+        run: python3 scripts/smoke_test.py --base-url http://localhost:8000 --timeout 90
+
+      - name: Health das APIs
+        if: always()
+        run: |
+          for porta in 5101 5102 5103 5104; do
+            echo "== localhost:$porta/health"
+            curl -s "http://localhost:$porta/health" || true
+            echo
+          done
+
+      - name: Filas no RabbitMQ
+        if: always()
+        working-directory: FIAP.Hackaton.ONG.Orchestration
+        run: |
+          set -a; . ./.env; set +a
+          curl -s -u "$RABBITMQ_USER:$RABBITMQ_PASSWORD" http://localhost:15672/api/queues \
+            | python3 -c "import sys,json; [print(f\"{q['name']:45} prontas={q.get('messages_ready',0):<5} unacked={q.get('messages_unacknowledged',0):<5} consumidores={q.get('consumers',0)}\") for q in json.load(sys.stdin)]" || true
+
+      - name: Observabilidade (targets, métricas dos dashboards e Grafana)
+        if: always()
+        working-directory: FIAP.Hackaton.ONG.Orchestration
+        run: |
+          sleep 25
+          set -a; . ./.env; set +a
+          python3 scripts/check_observability.py --grafana-password "$GRAFANA_ADMIN_PASSWORD"
+
+      - name: Logs em caso de falha
+        if: failure()
+        working-directory: FIAP.Hackaton.ONG.Orchestration
+        run: |
+          docker compose ps -a
+          for s in identity-api campaigns-api donation-worker bff kong kong-config keycloak rabbitmq; do
+            echo "::group::$s"
+            docker compose logs --no-color --tail=150 "$s" || true
+            echo "::endgroup::"
+          done
+
+      - name: Derrubar
+        if: always()
+        working-directory: FIAP.Hackaton.ONG.Orchestration
+        run: docker compose down -v

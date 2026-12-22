@@ -1,0 +1,297 @@
+name: conexao-solidaria
+
+x-dotnet-env: &dotnet-env
+  ASPNETCORE_ENVIRONMENT: Production
+  Swagger__Enabled: "true"
+  RabbitMq__HostName: rabbitmq
+  RabbitMq__Port: "5672"
+  RabbitMq__UserName: ${RABBITMQ_USER:?defina RABBITMQ_USER no .env}
+  RabbitMq__Password: ${RABBITMQ_PASSWORD:?defina RABBITMQ_PASSWORD no .env}
+  Keycloak__Authority: http://keycloak:8080/realms/ConexaoSolidaria
+  Keycloak__Audience: conexao-api
+  Keycloak__RequireHttpsMetadata: "false"
+
+x-mongo-connection: &mongo-connection mongodb://${MONGO_ROOT_USERNAME:?defina MONGO_ROOT_USERNAME no .env}:${MONGO_ROOT_PASSWORD:?defina MONGO_ROOT_PASSWORD no .env}@mongodb:27017/?authSource=admin
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: conexao-mongodb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+    ports:
+      - "27019:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: conexao-redis
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:4.1-management
+    container_name: conexao-rabbitmq
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+      - "15692:15692"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - ./k8s/infrastructure/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/90-conexao.conf:ro
+      - ./k8s/infrastructure/rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+
+  keycloak-postgres:
+    image: postgres:16-alpine
+    container_name: conexao-keycloak-postgres
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: ${KEYCLOAK_DB_USER:?defina KEYCLOAK_DB_USER no .env}
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?defina KEYCLOAK_DB_PASSWORD no .env}
+    volumes:
+      - keycloak_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.5
+    container_name: conexao-keycloak
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?defina KEYCLOAK_ADMIN_USER no .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-postgres:5432/keycloak
+      KC_DB_USERNAME: ${KEYCLOAK_DB_USER}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+      KC_HTTP_PORT: "8080"
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?defina KEYCLOAK_CLIENT_SECRET no .env}
+      KEYCLOAK_GESTOR_PASSWORD: ${KEYCLOAK_GESTOR_PASSWORD:?defina KEYCLOAK_GESTOR_PASSWORD no .env}
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./k8s/keycloak/realm-conexao-solidaria.json:/opt/keycloak/data/import/realm-conexao-solidaria.json:ro
+    depends_on:
+      keycloak-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"status\": \"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+
+  identity-api:
+    build:
+      context: ../FIAP.Hackaton.ONG.IdentityAPI
+    image: fiap-hackaton-ong/identity-api:latest
+    container_name: conexao-identity-api
+    environment:
+      <<: *dotnet-env
+      RabbitMq__ClientName: identity-api
+      MongoDb__ConnectionString: *mongo-connection
+      MongoDb__Database: ong_identity
+      Keycloak__BaseUrl: http://keycloak:8080/
+      Keycloak__Realm: ConexaoSolidaria
+      Keycloak__ClientId: conexao-api
+      Keycloak__ClientSecret: ${KEYCLOAK_CLIENT_SECRET}
+    ports:
+      - "5101:8080"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  campaigns-api:
+    build:
+      context: ../FIAP.Hackaton.ONG.CampaignsAPI
+    image: fiap-hackaton-ong/campaigns-api:latest
+    container_name: conexao-campaigns-api
+    environment:
+      <<: *dotnet-env
+      RabbitMq__ClientName: campaigns-api
+      MongoDb__ConnectionString: *mongo-connection
+      MongoDb__Database: ong_campanhas
+    ports:
+      - "5102:8080"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  donation-worker:
+    build:
+      context: ../FIAP.Hackaton.ONG.DonationWorker
+    image: fiap-hackaton-ong/donation-worker:latest
+    container_name: conexao-donation-worker
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      RabbitMq__HostName: rabbitmq
+      RabbitMq__Port: "5672"
+      RabbitMq__UserName: ${RABBITMQ_USER}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD}
+      RabbitMq__ClientName: donation-worker
+      RabbitMq__PrefetchCount: "10"
+      MongoDb__ConnectionString: *mongo-connection
+      MongoDb__Database: ong_campanhas
+    ports:
+      - "5103:8080"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  bff:
+    build:
+      context: ../FIAP.Hackaton.ONG.BFF
+    image: fiap-hackaton-ong/bff:latest
+    container_name: conexao-bff
+    environment:
+      <<: *dotnet-env
+      RabbitMq__ClientName: bff
+      RabbitMq__PrefetchCount: "20"
+      MongoDb__ConnectionString: *mongo-connection
+      MongoDb__Database: ong_dashboard
+      Redis__ConnectionString: redis:6379
+      Redis__InstanceName: "conexao:bff:"
+      Redis__TtlSegundos: "30"
+    ports:
+      - "5104:8080"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  kong-config:
+    image: python:3.13-alpine
+    container_name: conexao-kong-config
+    command: ["python", "/scripts/render-kong-config.py"]
+    environment:
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/ConexaoSolidaria/protocol/openid-connect/certs
+      KONG_TEMPLATE: /template/kong.yml
+      KONG_OUTPUT: /kong/declarative/kong.yml
+    volumes:
+      - ./k8s/gateway/kong.yml:/template/kong.yml:ro
+      - ./k8s/gateway/render-kong-config.py:/scripts/render-kong-config.py:ro
+      - kong_config:/kong/declarative
+    depends_on:
+      keycloak:
+        condition: service_healthy
+
+  kong:
+    image: kong:3.9.1
+    container_name: conexao-kong
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /kong/declarative/kong.yml
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+      KONG_ADMIN_LISTEN: 0.0.0.0:8001
+      KONG_ADMIN_GUI_LISTEN: 0.0.0.0:8002
+      KONG_ADMIN_GUI_API_URL: http://localhost:8001
+      KONG_STATUS_LISTEN: 0.0.0.0:8100
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      KONG_NGINX_WORKER_PROCESSES: "1"
+    ports:
+      - "8000:8000"
+      - "8001:8001"
+      - "8002:8002"
+      - "8100:8100"
+    volumes:
+      - kong_config:/kong/declarative:ro
+    depends_on:
+      kong-config:
+        condition: service_completed_successfully
+      identity-api:
+        condition: service_started
+      campaigns-api:
+        condition: service_started
+      bff:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: conexao-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.compose.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    container_name: conexao-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?defina GRAFANA_ADMIN_USER no .env}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?defina GRAFANA_ADMIN_PASSWORD no .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/conexao-saude-plataforma.json
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./k8s/monitoring/grafana/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+      - ./k8s/monitoring/grafana/dashboards-provider.yml:/etc/grafana/provisioning/dashboards/dashboards-provider.yml:ro
+      - ./k8s/monitoring/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
+volumes:
+  mongo_data:
+  rabbitmq_data:
+  keycloak_db_data:
+  kong_config:
+  prometheus_data:
+  grafana_data:

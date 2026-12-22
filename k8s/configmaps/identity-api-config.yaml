@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: identity-api-config
+  labels:
+    app: identity-api
+data:
+  RabbitMq__ClientName: identity-api
+  MongoDb__Database: ong_identity
+  Keycloak__BaseUrl: http://keycloak:8080/
+  Keycloak__Realm: ConexaoSolidaria
+  Keycloak__ClientId: conexao-api

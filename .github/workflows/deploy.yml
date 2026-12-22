@@ -1,0 +1,79 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "k8s/**"
+      - "environments/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    uses: ./.github/workflows/validate.yml
+
+  deploy:
+    name: Deploy no Kubernetes (opcional)
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' || vars.DEPLOY_ENABLED == 'true'
+    runs-on: ${{ vars.DEPLOY_RUNS_ON || 'self-hosted' }}
+    environment: production
+    env:
+      NAMESPACE: conexao-solidaria
+      OVERLAY: environments/production
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: kubeconfig
+        shell: bash
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+        run: |
+          if [ -n "$KUBE_CONFIG" ]; then
+            printf '%s' "$KUBE_CONFIG" | base64 -d > "$RUNNER_TEMP/kubeconfig"
+            chmod 600 "$RUNNER_TEMP/kubeconfig"
+            echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+          fi
+          kubectl config current-context
+
+      - name: Secrets da aplicação
+        shell: bash
+        env:
+          MONGO_ROOT_USERNAME: ${{ secrets.MONGO_ROOT_USERNAME }}
+          MONGO_ROOT_PASSWORD: ${{ secrets.MONGO_ROOT_PASSWORD }}
+          RABBITMQ_USER: ${{ secrets.RABBITMQ_USER }}
+          RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
+          KEYCLOAK_DB_USER: ${{ secrets.KEYCLOAK_DB_USER }}
+          KEYCLOAK_DB_PASSWORD: ${{ secrets.KEYCLOAK_DB_PASSWORD }}
+          KEYCLOAK_ADMIN_USER: ${{ secrets.KEYCLOAK_ADMIN_USER }}
+          KEYCLOAK_ADMIN_PASSWORD: ${{ secrets.KEYCLOAK_ADMIN_PASSWORD }}
+          KEYCLOAK_CLIENT_SECRET: ${{ secrets.KEYCLOAK_CLIENT_SECRET }}
+          KEYCLOAK_GESTOR_PASSWORD: ${{ secrets.KEYCLOAK_GESTOR_PASSWORD }}
+          GRAFANA_ADMIN_USER: ${{ secrets.GRAFANA_ADMIN_USER }}
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+        run: |
+          if [ -n "$MONGO_ROOT_PASSWORD" ]; then
+            ENV_FILE=/dev/null bash scripts/create-k8s-secrets.sh
+          else
+            for s in infra-secret services-secret identity-api-secret; do
+              kubectl get secret "$s" -n "$NAMESPACE" > /dev/null || { echo "::error::Secret $s ausente no cluster"; exit 1; }
+            done
+          fi
+
+      - name: Aplicar overlay de produção
+        run: kubectl apply -k "$OVERLAY"
+
+      - name: Aguardar rollout
+        shell: bash
+        run: |
+          for d in mongodb redis rabbitmq keycloak-postgres keycloak identity-api campaigns-api donation-worker bff kong prometheus grafana; do
+            kubectl rollout status "deployment/$d" -n "$NAMESPACE" --timeout=600s
+          done
+          kubectl get pods -n "$NAMESPACE" -o wide

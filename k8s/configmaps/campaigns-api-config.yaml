@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: campaigns-api-config
+  labels:
+    app: campaigns-api
+data:
+  RabbitMq__ClientName: campaigns-api
+  MongoDb__Database: ong_campanhas
