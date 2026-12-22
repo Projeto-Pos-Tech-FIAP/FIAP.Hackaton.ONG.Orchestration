@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+    <marker id="setaEvento" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#EA580C"/>
+    </marker>
+    <marker id="setaMetrica" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#16A34A"/>
+    </marker>
+    <style>
+      .titulo { font-size: 15px; font-weight: 700; fill: #0F172A; }
+      .texto { font-size: 12px; fill: #334155; }
+      .pequeno { font-size: 11px; fill: #475569; }
+      .rotulo { font-size: 11px; fill: #475569; font-weight: 600; }
+      .rotuloEvento { font-size: 11px; fill: #C2410C; font-weight: 600; }
+      .rotuloMetrica { font-size: 11px; fill: #15803D; font-weight: 600; }
+      .linha { stroke: #475569; stroke-width: 1.6; fill: none; }
+      .evento { stroke: #EA580C; stroke-width: 1.8; fill: none; }
+      .metrica { stroke: #16A34A; stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1000" fill="#FFFFFF"/>
+  <text x="40" y="48" font-size="24" font-weight="800" fill="#0F172A">Conexão Solidária — Arquitetura do MVP</text>
+  <text x="40" y="72" class="texto">ONG Esperança Solidária · Hackaton FIAP · microsserviços .NET 10, mensageria RabbitMQ, Kubernetes e observabilidade com Prometheus + Grafana</text>
+
+  <rect x="280" y="92" width="1280" height="738" rx="18" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="8 6"/>
+  <text x="300" y="116" class="rotulo">KUBERNETES · namespace conexao-solidaria   (o Docker Compose reproduz a mesma topologia)</text>
+
+  <rect x="40" y="200" width="200" height="100" rx="12" fill="#F1F5F9" stroke="#334155" stroke-width="1.5"/>
+  <text x="140" y="228" text-anchor="middle" class="titulo">App mobile</text>
+  <text x="140" y="248" text-anchor="middle" class="texto">Expo · React Native · TS</text>
+  <text x="140" y="266" text-anchor="middle" class="texto">Android · iOS · Web</text>
+  <text x="140" y="284" text-anchor="middle" class="pequeno">visitante · doador · gestor</text>
+
+  <rect x="40" y="340" width="200" height="60" rx="12" fill="#F1F5F9" stroke="#334155" stroke-width="1.5"/>
+  <text x="140" y="366" text-anchor="middle" class="titulo">Postman / Swagger</text>
+  <text x="140" y="386" text-anchor="middle" class="pequeno">demonstração e testes</text>
+
+  <path d="M240,250 L308,250" class="linha" marker-end="url(#seta)"/>
+  <path d="M240,370 L308,370" class="linha" marker-end="url(#seta)"/>
+  <text x="248" y="240" class="pequeno">REST/JSON</text>
+
+  <rect x="310" y="140" width="180" height="360" rx="14" fill="#FFFBEB" stroke="#D97706" stroke-width="2"/>
+  <text x="400" y="170" text-anchor="middle" class="titulo">Kong API Gateway</text>
+  <text x="400" y="188" text-anchor="middle" class="pequeno">3.9 · DB-less · ponto único</text>
+  <text x="326" y="222" class="texto">• roteamento por rota</text>
+  <text x="326" y="244" class="texto">• JWT RS256 validado</text>
+  <text x="338" y="260" class="texto">na borda (401)</text>
+  <text x="326" y="282" class="texto">• rate limit · CORS</text>
+  <text x="326" y="304" class="texto">• X-Correlation-ID</text>
+  <text x="326" y="326" class="texto">• métricas Prometheus</text>
+  <text x="326" y="360" class="pequeno">NodePort 30080</text>
+  <text x="326" y="378" class="pequeno">init container gera o</text>
+  <text x="326" y="394" class="pequeno">kong.yml a partir do JWKS</text>
+  <text x="326" y="410" class="pequeno">do Keycloak</text>
+
+  <rect x="560" y="130" width="240" height="100" rx="12" fill="#F0FDFA" stroke="#0F766E" stroke-width="2"/>
+  <text x="680" y="156" text-anchor="middle" class="titulo">IdentityAPI</text>
+  <text x="680" y="176" text-anchor="middle" class="texto">cadastro público de doador</text>
+  <text x="680" y="194" text-anchor="middle" class="texto">CPF validado · e-mail único</text>
+  <text x="680" y="212" text-anchor="middle" class="texto">login JWT (roles)</text>
+
+  <rect x="560" y="260" width="240" height="110" rx="12" fill="#F0FDFA" stroke="#0F766E" stroke-width="2"/>
+  <text x="680" y="286" text-anchor="middle" class="titulo">CampaignsAPI</text>
+  <text x="680" y="306" text-anchor="middle" class="texto">campanhas (GestorONG)</text>
+  <text x="680" y="324" text-anchor="middle" class="texto">transparência (público)</text>
+  <text x="680" y="342" text-anchor="middle" class="texto">intenção de doação (Doador)</text>
+  <text x="680" y="360" text-anchor="middle" class="pequeno">só publica o evento · 202</text>
+
+  <rect x="560" y="400" width="240" height="100" rx="12" fill="#F0FDFA" stroke="#0F766E" stroke-width="2"/>
+  <text x="680" y="426" text-anchor="middle" class="titulo">BFF Mobile</text>
+  <text x="680" y="446" text-anchor="middle" class="texto">dashboards público,</text>
+  <text x="680" y="464" text-anchor="middle" class="texto">gestor e doador</text>
+  <text x="680" y="482" text-anchor="middle" class="pequeno">read model por eventos</text>
+
+  <path d="M490,180 L558,180" class="linha" marker-end="url(#seta)"/>
+  <path d="M490,315 L558,315" class="linha" marker-end="url(#seta)"/>
+  <path d="M490,450 L558,450" class="linha" marker-end="url(#seta)"/>
+
+  <rect x="1080" y="120" width="450" height="80" rx="12" fill="#F5F3FF" stroke="#7C3AED" stroke-width="2"/>
+  <text x="1305" y="146" text-anchor="middle" class="titulo">Keycloak 26 + PostgreSQL 16</text>
+  <text x="1305" y="166" text-anchor="middle" class="texto">realm ConexaoSolidaria · roles GestorONG e Doador</text>
+  <text x="1305" y="184" text-anchor="middle" class="texto">tokens RS256 · senhas só como hash Argon2</text>
+
+  <rect x="1080" y="230" width="450" height="180" rx="12" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/>
+  <text x="1305" y="256" text-anchor="middle" class="titulo">MongoDB 7 — um database por serviço</text>
+  <rect x="1100" y="270" width="410" height="36" rx="8" fill="#FFFFFF" stroke="#A5B4FC"/>
+  <text x="1112" y="293" class="texto"><tspan font-weight="700">ong_identity</tspan> · doadores (índices únicos e-mail e CPF)</text>
+  <rect x="1100" y="314" width="410" height="36" rx="8" fill="#FFFFFF" stroke="#A5B4FC"/>
+  <text x="1112" y="337" class="texto"><tspan font-weight="700">ong_campanhas</tspan> · campanhas · doacoes</text>
+  <rect x="1100" y="358" width="410" height="36" rx="8" fill="#FFFFFF" stroke="#A5B4FC"/>
+  <text x="1112" y="381" class="texto"><tspan font-weight="700">ong_dashboard</tspan> · read model do BFF</text>
+
+  <rect x="1080" y="440" width="450" height="70" rx="12" fill="#FEF2F2" stroke="#DC2626" stroke-width="2"/>
+  <text x="1305" y="466" text-anchor="middle" class="titulo">Redis 7.4</text>
+  <text x="1305" y="488" text-anchor="middle" class="texto">cache dos dashboards (TTL 30 s, invalidado por evento)</text>
+
+  <path d="M800,160 L1078,160" class="linha" marker-end="url(#seta)"/>
+  <text x="880" y="152" class="pequeno">Admin API · password grant</text>
+  <path d="M800,210 L1000,210 L1000,288 L1098,288" class="linha" marker-end="url(#seta)"/>
+  <path d="M800,330 L1098,330" class="linha" marker-end="url(#seta)"/>
+  <path d="M800,430 L1020,430 L1020,376 L1098,376" class="linha" marker-end="url(#seta)"/>
+  <path d="M800,480 L1078,480" class="linha" marker-end="url(#seta)"/>
+
+  <rect x="560" y="560" width="740" height="110" rx="14" fill="#FFF7ED" stroke="#EA580C" stroke-width="2"/>
+  <text x="580" y="586" class="titulo">RabbitMQ 4.1 — exchange conexao-solidaria.events (topic)</text>
+  <rect x="580" y="600" width="230" height="52" rx="8" fill="#FFFFFF" stroke="#FDBA74"/>
+  <text x="595" y="621" class="texto" font-weight="700">donation-worker.doacao-recebida</text>
+  <text x="595" y="640" class="pequeno">quorum · doacao.recebida</text>
+  <rect x="825" y="600" width="210" height="52" rx="8" fill="#FFFFFF" stroke="#FDBA74"/>
+  <text x="840" y="621" class="texto" font-weight="700">bff.dashboard</text>
+  <text x="840" y="640" class="pequeno">quorum · todos os eventos</text>
+  <rect x="1050" y="600" width="230" height="52" rx="8" fill="#FFFFFF" stroke="#FDBA74"/>
+  <text x="1065" y="621" class="texto" font-weight="700">DLQs (*.dlq)</text>
+  <text x="1065" y="640" class="pequeno">x-delivery-limit = 5 · DLX</text>
+
+  <path d="M860,200 L860,558" class="evento" marker-end="url(#setaEvento)"/>
+  <text x="866" y="250" class="rotuloEvento">doador.cadastrado</text>
+  <path d="M800,355 L920,355 L920,558" class="evento" marker-end="url(#setaEvento)"/>
+  <text x="926" y="528" class="rotuloEvento">campanha.*</text>
+  <text x="926" y="543" class="rotuloEvento">doacao.recebida</text>
+  <path d="M680,558 L680,502" class="evento" marker-end="url(#setaEvento)"/>
+  <text x="688" y="535" class="rotuloEvento">consome bff.dashboard</text>
+
+  <rect x="1340" y="560" width="190" height="110" rx="12" fill="#F0FDFA" stroke="#0F766E" stroke-width="2"/>
+  <text x="1435" y="586" text-anchor="middle" class="titulo">DonationWorker</text>
+  <text x="1435" y="606" text-anchor="middle" class="texto">consome a fila e</text>
+  <text x="1435" y="624" text-anchor="middle" class="texto">credita a campanha</text>
+  <text x="1435" y="644" text-anchor="middle" class="pequeno">$inc atômico, idempotente</text>
+  <text x="1435" y="660" text-anchor="middle" class="pequeno">2 réplicas · escala horizontal</text>
+
+  <path d="M1300,615 L1338,615" class="evento" marker-end="url(#setaEvento)"/>
+  <path d="M1338,640 L1302,640" class="evento" marker-end="url(#setaEvento)"/>
+  <text x="1530" y="688" text-anchor="end" class="rotuloEvento">publica doacao.processada · doacao.rejeitada</text>
+  <path d="M1500,558 L1500,528 L1546,528 L1546,332 L1513,332" class="linha" marker-end="url(#seta)"/>
+  <text x="1340" y="545" class="pequeno">credita valorArrecadado</text>
+
+  <rect x="310" y="720" width="1220" height="90" rx="14" fill="#F0FDF4" stroke="#16A34A" stroke-width="2"/>
+  <text x="330" y="746" class="titulo">Observabilidade</text>
+  <rect x="330" y="756" width="360" height="44" rx="8" fill="#FFFFFF" stroke="#86EFAC"/>
+  <text x="345" y="775" class="texto" font-weight="700">Prometheus 3.5</text>
+  <text x="345" y="792" class="pequeno">scrape /metrics (pods anotados) · cAdvisor · kube-state-metrics</text>
+  <rect x="705" y="756" width="330" height="44" rx="8" fill="#FFFFFF" stroke="#86EFAC"/>
+  <text x="720" y="775" class="texto" font-weight="700">Grafana 12 — 5 dashboards</text>
+  <text x="720" y="792" class="pequeno">saúde · APIs · doações · RabbitMQ · pods</text>
+  <rect x="1050" y="756" width="460" height="44" rx="8" fill="#FFFFFF" stroke="#86EFAC"/>
+  <text x="1065" y="775" class="texto" font-weight="700">/health em todos os serviços</text>
+  <text x="1065" y="792" class="pequeno">readiness/liveness · status de cada dependência no Grafana</text>
+  <path d="M690,778 L703,778" class="metrica" marker-start="url(#setaMetrica)"/>
+  <path d="M400,718 L400,502" class="metrica" marker-end="url(#setaMetrica)"/>
+  <text x="408" y="700" class="rotuloMetrica">scrape de Kong, APIs, worker, RabbitMQ e Keycloak</text>
+
+  <rect x="280" y="866" width="1280" height="96" rx="14" fill="#F8FAFC" stroke="#64748B" stroke-width="1.5"/>
+  <text x="300" y="892" class="titulo">CI/CD — GitHub Actions</text>
+  <rect x="300" y="904" width="370" height="44" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="315" y="922" class="texto" font-weight="700">push na main de cada serviço</text>
+  <text x="315" y="939" class="pequeno">dotnet build → testes xUnit → imagem Docker → Trivy</text>
+  <rect x="700" y="904" width="250" height="44" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="715" y="922" class="texto" font-weight="700">GHCR</text>
+  <text x="715" y="939" class="pequeno">ghcr.io/projeto-pos-tech-fiap/*</text>
+  <rect x="980" y="904" width="560" height="44" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="995" y="922" class="texto" font-weight="700">Orchestration: validate · e2e (Compose e kind) · deploy GitOps</text>
+  <text x="995" y="939" class="pequeno">kubeconform · smoke test via Kong · kubectl apply -k environments/production</text>
+  <path d="M670,926 L698,926" class="linha" marker-end="url(#seta)"/>
+  <path d="M950,926 L978,926" class="linha" marker-end="url(#seta)"/>
+  <path d="M1260,902 L1260,832" class="linha" marker-end="url(#seta)"/>
+</svg>
